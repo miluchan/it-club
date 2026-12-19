@@ -11,7 +11,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC = path.join(__dirname, 'public');
 const readBody = (req) => new Promise((resolve) => {
   let d = '';
-  req.on('data', (c) => { d += c; if (d.length > 200000) req.destroy(); });
+  req.on('data', (c) => { d += c; if (d.length > 5000000) req.destroy(); });
   req.on('end', () => { try { resolve(d ? JSON.parse(d) : {}); } catch (_) { resolve({}); } });
 });
 http.createServer(async (req, res) => {
@@ -19,6 +19,7 @@ http.createServer(async (req, res) => {
   const m = url.pathname.match(/^\/api\/([a-z]+)$/);
   if (m) {
     const r = await run(m[1], { method: req.method, query: Object.fromEntries(url.searchParams), body: ['POST', 'PUT'].includes(req.method) ? await readBody(req) : {}, headers: req.headers });
+    if (r.raw) { res.writeHead(r.status, r.headers); return res.end(r.raw); }
     res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(r.headers || {}) });
     return res.end(JSON.stringify(r.data));
   }

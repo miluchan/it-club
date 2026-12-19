@@ -1,4 +1,4 @@
-# 老IT人俱樂部 知識庫 v1.1（Vercel + Neon）
+# 老IT人俱樂部 知識庫 v1.2（Vercel + Neon）
 
 由手機版（Python + SQLite）轉成雲端版：畫面與操作不變，資料改存在住火系統的 Neon 資料庫（資料表 `club_docs`、`club_atts`、`club_seq`，不會動到其他系統的資料表）。第一次使用時自動建表。
 
@@ -18,11 +18,20 @@ python3 tools/sqlite2neon.py club.db > club-import.sql
 把 `club-import.sql` 貼到 Neon 的 SQL Editor 執行。可重複執行；流水號會接續舊資料。
 （目前上傳的 club.db 是空的，不需要搬。）
 
+## 附件（v1.2 起存檔案本身）
+- 新增／修改時選擇檔案上傳（可複選），每檔 3 MB 內、每篇最多 10 個；編號為「序號-順序」，刪掉的編號不重用。
+- 檔案內容存在 `club_atts.data`（BYTEA），查詢清單不帶內容；點檔名才讀取。
+- 點檔名：圖片、PDF、文字檔（txt/csv/md）、MP3/MP4 直接在文件下方顯示；其他類型（Word、Excel、壓縮檔、網頁檔…）一律下載，避免上傳的網頁在本站執行。
+- 舊版只記錄路徑／網址的附件照常顯示（網址可點開）。
+- 第一次部署 v1.2 時會自動在 `club_atts` 補上 name、mime、size、data 欄位，舊資料不受影響。
+- 容量：Neon 免費方案儲存空間約 0.5 GB（與住火等系統共用），附件多時請留意用量。
+
 ## 與手機版的差異
 - 修改／刪除的網址改為 `/api/docs?no=序號`（Vercel 免設定轉址）。
 - 建立日期以台灣時間計算（伺服器在雲端用 UTC）。
 - 序號用 `club_seq` 取號，多人同時新增不會重號；刪除後序號不重複使用。
 - 刪除文件時附件一併刪除（資料庫 ON DELETE CASCADE）。
+- 修改文件不會動到既有附件，只刪除你按「移除」的那幾個。
 
 ## 本機測試
 `npm install && CLUB_PASSWORD=xxxxxx DATABASE_URL=... npm run dev` → http://localhost:3000

@@ -25,6 +25,12 @@ label{display:block;margin-top:8px;font-size:13px;color:var(--mu)}
 #app{display:none}
 .bar .sp{flex:1}
 #login{max-width:360px;margin:40px auto}
+.files{margin-top:4px}.files div{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px dashed var(--line)}.files div span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files .rm{text-decoration:line-through;opacity:.5}
+.pick{display:inline-block;margin-top:6px}
+.att{display:flex;gap:10px;align-items:center;margin:4px 0;flex-wrap:wrap}.att a.open{color:var(--ac);cursor:pointer;text-decoration:underline}
+#pv{margin-top:10px}#pv img,#pv iframe,#pv video{max-width:100%;border:1px solid var(--line);border-radius:8px;background:#fff}#pv iframe{width:100%;height:70vh}
+#pv pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:60vh;overflow:auto}
 </style>
 </head>
 <body>
@@ -46,7 +52,9 @@ label{display:block;margin-top:8px;font-size:13px;color:var(--mu)}
   <label>分類</label><select id="fcat"></select>
   <label>內文(最多1000字)</label><textarea id="fbody" rows="6" maxlength="1000"></textarea>
   <label>建立者(最多10字)</label><input id="fby" maxlength="10">
-  <label>附件(每行一個檔名或路徑/網址,編號自動產生)</label><textarea id="fatt" rows="3"></textarea>
+  <label>附件(每檔 3 MB 內,每篇最多 10 個,編號自動產生)</label>
+  <div class="files" id="fold"></div><div class="files" id="fnew"></div>
+  <label class="pick"><input type="file" id="ffile" multiple style="width:auto"></label>
   <div class="row" style="margin-top:10px"><button class="p" id="save">儲存</button><button id="cancel">取消</button></div>
 </div>
 
@@ -83,23 +91,65 @@ function render(){
   const d=rows.find(x=>x.no===selNo);if(!d){D.innerHTML="";return}
   D.innerHTML=`<div class="card"><div><span class="no">${esc(d.no)}</span> <b>${esc(d.subject)}</b><span class="tag">${esc(catName(d.cat))}</span></div>
    <div class="body">${esc(d.body)}</div>
-   ${d.atts.map(x=>`<div class="mu">📎 ${esc(x.no)}:${/^https:\/\//.test(x.path)?`<a href="${esc(x.path)}" target="_blank" rel="noopener">${esc(x.path)}</a>`:esc(x.path)}</div>`).join("")}
+   ${d.atts.map(x=>x.name?`<div class="att mu">📎 ${esc(x.no)}:<a class="open" data-f="${esc(x.no)}" data-n="${esc(x.name)}">${esc(x.name)}</a> <span>${kb(x.size)}</span><a href="/api/files?no=${encodeURIComponent(x.no)}&dl=1">下載</a></div>`
+     :`<div class="mu">📎 ${esc(x.no)}:${/^https:\/\//.test(x.path)?`<a href="${esc(x.path)}" target="_blank" rel="noopener">${esc(x.path)}</a>`:esc(x.path)}</div>`).join("")}
+   <div id="pv"></div>
    <div class="mu">${esc(d.created_by)} · ${esc(d.created_at)}</div>
    <div class="row" style="margin-top:10px"><button id="bedit">修改</button><button class="d" id="bdel">刪除</button></div></div>`;
   $("bedit").onclick=()=>openForm(d);$("bdel").onclick=()=>del(d.no)}
+const kb=n=>n==null?"":n<1024?n+" B":n<1048576?(n/1024).toFixed(0)+" KB":(n/1048576).toFixed(1)+" MB";
+const MAXF=3*1024*1024,MAXN=10;
+// 點附件:圖片、PDF、文字、影音直接在下方顯示內容;其他類型下載
+async function showFile(no,name){
+  const pv=$("pv"),url="/api/files?no="+encodeURIComponent(no),ext=(name.match(/\.([a-z0-9]+)$/i)||[])[1]?.toLowerCase()||"";
+  if(pv.dataset.no===no){pv.innerHTML="";pv.dataset.no="";return}
+  pv.dataset.no=no;pv.innerHTML='<div class="mu">載入中…</div>';
+  const head=`<div class="row mu"><b>${esc(name)}</b><a href="${url}" target="_blank" rel="noopener">開新視窗</a><a href="${url}&dl=1">下載</a></div>`;
+  if(/^(png|jpe?g|gif|webp)$/.test(ext)){pv.innerHTML=head+`<img src="${url}" alt="${esc(name)}">`;return}
+  if(ext==="pdf"){pv.innerHTML=head+`<iframe src="${url}" title="${esc(name)}"></iframe>`;return}
+  if(/^(mp4)$/.test(ext)){pv.innerHTML=head+`<video src="${url}" controls playsinline></video>`;return}
+  if(/^(mp3|m4a)$/.test(ext)){pv.innerHTML=head+`<audio src="${url}" controls></audio>`;return}
+  if(/^(txt|csv|md)$/.test(ext)){try{const r=await fetch(url,{credentials:"same-origin"});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||"讀取失敗");const t=await r.text();pv.innerHTML=head+"<pre></pre>";pv.querySelector("pre").textContent=t}catch(e){pv.innerHTML=head+`<div class="mu">${esc(e.message)}</div>`}return}
+  pv.innerHTML=head+'<div class="mu">此類型無法在網頁預覽,請按「下載」開啟</div>';location.href=url+"&dl=1"}
+$("detail").onclick=e=>{const a=e.target.closest("[data-f]");if(a)showFile(a.dataset.f,a.dataset.n)};
+// 編輯中的附件:舊附件可標記移除,新檔案待上傳
+let newFiles=[],removeAtts=new Set();
+function renderFiles(){
+  const old=editing?editing.atts:[];
+  $("fold").innerHTML=old.map(x=>`<div><span class="${removeAtts.has(x.no)?"rm":""}">📎 ${esc(x.no)}:${esc(x.name||x.path)} ${kb(x.size)}</span><button type="button" data-rm="${esc(x.no)}">${removeAtts.has(x.no)?"復原":"移除"}</button></div>`).join("");
+  $("fnew").innerHTML=newFiles.map((f,i)=>`<div><span>🆕 ${esc(f.name)} ${kb(f.size)}</span><button type="button" data-nx="${i}">移除</button></div>`).join("")}
+$("fold").onclick=e=>{const n=e.target.dataset.rm;if(!n)return;removeAtts.has(n)?removeAtts.delete(n):removeAtts.add(n);renderFiles()};
+$("fnew").onclick=e=>{const i=e.target.dataset.nx;if(i===undefined)return;newFiles.splice(Number(i),1);renderFiles()};
+$("ffile").onchange=e=>{
+  const keep=(editing?editing.atts.filter(x=>!removeAtts.has(x.no)).length:0);
+  for(const f of e.target.files){
+    if(f.size>MAXF){alert(`「${f.name}」超過 3 MB,請先壓縮或縮小`);continue}
+    if(keep+newFiles.length>=MAXN){alert(`每篇最多 ${MAXN} 個附件`);break}
+    newFiles.push(f)}
+  e.target.value="";renderFiles()};
+const b64=async f=>{const u=new Uint8Array(await f.arrayBuffer());let s="";for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 function openForm(d){
   editing=d||null;$("form").style.display="block";
   $("fno").textContent="序號:"+(d?d.no:"(儲存時自動產生)");
   $("fsub").value=d?d.subject:"";$("fbody").value=d?d.body:"";$("fcat").value=d?(d.cat||"99"):"99";
   let by="";try{by=localStorage.getItem("by")||""}catch(e){}
-  $("fby").value=d?d.created_by:by;$("fatt").value=d?d.atts.map(x=>x.path).join("\n"):"";$("fsub").focus()}
+  $("fby").value=d?d.created_by:by;newFiles=[];removeAtts=new Set();renderFiles();$("fsub").focus()}
 async function save(){
-  const b={subject:$("fsub").value,body:$("fbody").value,createdBy:$("fby").value,cat:$("fcat").value,paths:$("fatt").value.split("\n")};
+  const b={subject:$("fsub").value,body:$("fbody").value,createdBy:$("fby").value,cat:$("fcat").value,removeAtts:[...removeAtts]};
   if(!b.subject.trim()||!b.body.trim()){alert("請填寫主題與內文");return}
   try{localStorage.setItem("by",b.createdBy.trim())}catch(e){}
+  const sv=$("save");sv.disabled=true;
   try{const r=await api(editing?"PUT":"POST",editing?"/api/docs?no="+encodeURIComponent(editing.no):"/api/docs",b);
-    $("form").style.display="none";if(editing)selNo=editing.no;await load();if(!editing)alert("已新增,序號 "+r.no)}
-  catch(e){alert("儲存失敗:"+e.message)}}
+    const fails=[];
+    for(const [i,f] of newFiles.entries()){
+      $("msg").textContent=`上傳附件 ${i+1}/${newFiles.length}:${f.name}…`;
+      try{await api("POST","/api/files?doc="+encodeURIComponent(r.no),{name:f.name,mime:f.type||"application/octet-stream",data:await b64(f)})}catch(e){fails.push(`${f.name}(${e.message})`)}}
+    $("msg").textContent="";
+    $("form").style.display="none";selNo=r.no;newFiles=[];removeAtts=new Set();
+    if(!filter){defDates();filter={s:$("qs").value.replace(/-/g,"."),e:$("qe").value.replace(/-/g,"."),c:"",k:""}}
+    await load();
+    if(fails.length)alert("文件已儲存,但以下附件上傳失敗:\n"+fails.join("\n"));else if(!editing)alert("已新增,序號 "+r.no)}
+  catch(e){alert("儲存失敗:"+e.message)}finally{sv.disabled=false;$("msg").textContent=""}}
 async function del(no){
   if(!confirm("確定刪除 "+no+" 及其附件?"))return;
   try{await api("DELETE","/api/docs?no="+encodeURIComponent(no));selNo=null;await load()}catch(e){alert("刪除失敗:"+e.message)}}
