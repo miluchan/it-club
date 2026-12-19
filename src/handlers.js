@@ -1,6 +1,8 @@
 /**
  * API（Vercel Functions 與本機 server.js 共用）
+ * GET  /api/login                       是否已登入 {authed}
  * POST /api/login {password}            群組密碼登入，發 30 天 Cookie
+ * POST /api/login {action:'logout'}      登出（清除 Cookie）
  * GET  /api/docs?s=&e=&c=               查詢（日期 YYYY.MM.DD）
  * POST /api/docs {subject,body,createdBy,cat,paths[]}   新增
  * PUT  /api/docs?no=26001 {...}          修改
@@ -44,7 +46,9 @@ const ok = (data, headers) => ({ status: 200, data, headers });
 
 const handlers = {
   async login({ method, body, headers }) {
+    if (method === 'GET') return ok({ authed: authed(headers) }); // 進首頁時確認是否已登入
     if (method !== 'POST') throw new AppError(405, '不支援');
+    if (body.action === 'logout') return ok({ ok: true }, { 'Set-Cookie': `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${isHttps(headers) ? '; Secure' : ''}` });
     if (!samePassword(body.password || '')) { await new Promise((r) => setTimeout(r, 1500)); throw new AppError(401, '密碼錯誤'); }
     const exp = Math.floor(Date.now() / 1000) + DAYS * 86400;
     return ok({ ok: true }, { 'Set-Cookie': `${COOKIE}=${sign(exp)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${DAYS * 86400}${isHttps(headers) ? '; Secure' : ''}` });

@@ -1,4 +1,4 @@
-# 老IT人俱樂部 知識庫 v1.0（Vercel + Neon）
+# 老IT人俱樂部 知識庫 v1.1（Vercel + Neon）
 
 由手機版（Python + SQLite）轉成雲端版：畫面與操作不變，資料改存在住火系統的 Neon 資料庫（資料表 `club_docs`、`club_atts`、`club_seq`，不會動到其他系統的資料表）。第一次使用時自動建表。
 

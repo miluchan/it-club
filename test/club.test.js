@@ -39,3 +39,13 @@ test('知識庫', async () => {
   // 刪除後序號不重複使用
   assert.strictEqual((await call('POST', {}, { subject: 'c', body: 'c' }, ck)).data.no, `${yy}003`);
 });
+
+test('登入狀態與登出', async () => {
+  const st = await run('login', { method: 'GET', headers: {} });
+  assert.deepStrictEqual(st.data, { authed: false });
+  const lg = await run('login', { method: 'POST', body: { password: 'secret123' }, headers: {} });
+  const ck = lg.headers['Set-Cookie'].split(';')[0];
+  assert.deepStrictEqual((await run('login', { method: 'GET', headers: { cookie: ck } })).data, { authed: true });
+  const lo = await run('login', { method: 'POST', body: { action: 'logout' }, headers: { cookie: ck } });
+  assert.match(lo.headers['Set-Cookie'], /^club_t=; .*Max-Age=0/);
+});

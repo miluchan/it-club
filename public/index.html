@@ -22,13 +22,17 @@ label{display:block;margin-top:8px;font-size:13px;color:var(--mu)}
 .item{display:grid;grid-template-columns:70px 1fr 80px 90px;gap:8px;padding:8px;border-bottom:1px solid var(--line);cursor:pointer}.item:hover,.item.sel{background:rgba(6,163,90,.12)}.hd{font-size:13px;color:var(--mu);cursor:default}.hd:hover{background:none}.item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row{display:flex;gap:8px;align-items:center}
 #form{display:none}
+#app{display:none}
+.bar .sp{flex:1}
+#login{max-width:360px;margin:40px auto}
 </style>
 </head>
 <body>
 <h1>老IT人俱樂部 知識庫</h1>
-<div id="login" class="card" style="display:none"><label>群組密碼</label><input id="pw" type="password"><div class="row" style="margin-top:10px"><button class="p" id="lg">登入</button></div></div>
+<div id="login" class="card" style="display:none"><label for="pw">群組密碼</label><input id="pw" type="password" autocomplete="current-password"><div class="row" style="margin-top:10px"><button class="p" id="lg">登入</button></div></div>
 <div id="msg" class="mu"></div>
-<div class="bar"><button class="p" id="add">＋新增</button><button id="qbtn">🔍查詢</button></div>
+<div id="app">
+<div class="bar"><button class="p" id="add">＋新增</button><button id="qbtn">🔍查詢</button><span class="sp"></span><button id="logout">登出</button></div>
 <div id="qpanel" class="card" style="display:none">
   <div class="row"><div style="flex:1"><label>建立日期(起)</label><input type="date" id="qs"></div><div style="flex:1"><label>建立日期(迄)</label><input type="date" id="qe"></div></div>
   <label>分類</label><select id="qc"></select>
@@ -48,6 +52,7 @@ label{display:block;margin-top:8px;font-size:13px;color:var(--mu)}
 
 <div id="list"></div>
 <div id="detail"></div>
+</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -59,7 +64,7 @@ const iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1,2)+"-"+pad(d.getDate(),2);
 let rows=[],editing=null,selNo=null,filter=null;
 async function api(m,u,b){
   const r=await fetch(u,{method:m,credentials:"same-origin",headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});
-  if(r.status===401&&u!=="/api/login"){$("login").style.display="block";throw new Error("請先登入")}
+  if(r.status===401&&u!=="/api/login"){showLogin();throw new Error("請先登入")}
   const j=await r.json().catch(()=>({error:"伺服器回應錯誤("+r.status+")"}));if(!r.ok)throw new Error(j.error||"錯誤");return j}
 function defDates(){const e=new Date(),s=new Date(e);s.setMonth(s.getMonth()-1);$("qs").value=iso(s);$("qe").value=iso(e)}
 async function runQuery(){
@@ -106,7 +111,13 @@ $("qbtn").onclick=()=>{const p=$("qpanel");p.style.display=p.style.display==="no
 $("qgo").onclick=runQuery;
 $("qclr").onclick=()=>{$("q").value=$("qc").value="";defDates();filter=null;selNo=null;render()};
 $("list").onclick=e=>{const r=e.target.closest("[data-s]");if(r){selNo=r.dataset.s;render()}};
-$("lg").onclick=async()=>{try{await api("POST","/api/login",{password:$("pw").value});$("login").style.display="none";$("pw").value="";$("msg").textContent="";load()}catch(e){alert(e.message)}};
+function showLogin(){$("app").style.display="none";$("login").style.display="block";$("pw").focus()}
+function showApp(){$("login").style.display="none";$("app").style.display="block"}
+$("lg").onclick=async()=>{const b=$("lg");b.disabled=true;try{await api("POST","/api/login",{password:$("pw").value});$("pw").value="";$("msg").textContent="";showApp();load()}catch(e){alert(e.message)}finally{b.disabled=false}};
+$("logout").onclick=async()=>{try{await api("POST","/api/login",{action:"logout"})}catch(e){}
+  rows=[];filter=null;selNo=null;editing=null;$("form").style.display="none";$("qpanel").style.display="none";render();showLogin()};
+// 進首頁先確認登入狀態：未登入直接顯示登入畫面
+(async()=>{try{const r=await api("GET","/api/login");if(r.authed)showApp();else showLogin()}catch(e){showLogin();$("msg").textContent=e.message}})();
 $("pw").onkeydown=e=>{if(e.key==="Enter")$("lg").click()};
 </script>
 </body>

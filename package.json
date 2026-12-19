@@ -1,6 +1,6 @@
 {
   "name": "it-club",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "老IT人俱樂部 知識庫 — Vercel + Neon PostgreSQL（與住火系統共用資料庫）",
   "private": true,
   "scripts": {
