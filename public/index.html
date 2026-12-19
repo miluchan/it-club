@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>老IT人俱樂部 知識庫</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f7f7f5;--fg:#222;--card:#fff;--line:#ddd;--ac:#06a35a;--mu:#777}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1c1c;--fg:#eee;--card:#2a2a2a;--line:#444;--mu:#aaa}}
+:root[data-theme="dark"]{--bg:#1c1c1c;--fg:#eee;--card:#2a2a2a;--line:#444;--mu:#aaa}
+body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Noto Sans TC",sans-serif;max-width:860px;margin:auto}
+h1{font-size:20px;margin:4px 0 12px}
+.bar{display:flex;gap:8px;margin-bottom:12px}
+input,textarea,button,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+input,textarea,select{width:100%;box-sizing:border-box}
+.tag{display:inline-block;font-size:12px;color:var(--ac);border:1px solid var(--ac);border-radius:10px;padding:0 8px;margin-left:6px}
+button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}button.d{color:#d33}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.no{color:var(--ac);font-weight:600}.mu{color:var(--mu);font-size:13px}
+.body{white-space:pre-wrap;margin:6px 0}
+label{display:block;margin-top:8px;font-size:13px;color:var(--mu)}
+.item{display:grid;grid-template-columns:70px 1fr 80px 90px;gap:8px;padding:8px;border-bottom:1px solid var(--line);cursor:pointer}.item:hover,.item.sel{background:rgba(6,163,90,.12)}.hd{font-size:13px;color:var(--mu);cursor:default}.hd:hover{background:none}.item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row{display:flex;gap:8px;align-items:center}
+#form{display:none}
+</style>
+</head>
+<body>
+<h1>老IT人俱樂部 知識庫</h1>
+<div id="login" class="card" style="display:none"><label>群組密碼</label><input id="pw" type="password"><div class="row" style="margin-top:10px"><button class="p" id="lg">登入</button></div></div>
+<div id="msg" class="mu"></div>
+<div class="bar"><button class="p" id="add">＋新增</button><button id="qbtn">🔍查詢</button></div>
+<div id="qpanel" class="card" style="display:none">
+  <div class="row"><div style="flex:1"><label>建立日期(起)</label><input type="date" id="qs"></div><div style="flex:1"><label>建立日期(迄)</label><input type="date" id="qe"></div></div>
+  <label>分類</label><select id="qc"></select>
+  <label>關鍵字(選填:序號/主題/內文/建立者)</label><input id="q">
+  <div class="row" style="margin-top:10px"><button class="p" id="qgo">查詢</button><button id="qclr">清除</button></div>
+</div>
+
+<div id="form" class="card">
+  <div class="mu" id="fno"></div>
+  <label>主題(最多30字)</label><input id="fsub" maxlength="30">
+  <label>分類</label><select id="fcat"></select>
+  <label>內文(最多1000字)</label><textarea id="fbody" rows="6" maxlength="1000"></textarea>
+  <label>建立者(最多10字)</label><input id="fby" maxlength="10">
+  <label>附件(每行一個檔名或路徑/網址,編號自動產生)</label><textarea id="fatt" rows="3"></textarea>
+  <div class="row" style="margin-top:10px"><button class="p" id="save">儲存</button><button id="cancel">取消</button></div>
+</div>
+
+<div id="list"></div>
+<div id="detail"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const CATS=[["01","科技/資訊"],["02","健康/醫療"],["03","理財/投資"],["04","法律/稅務"],["05","生活/居家"],["06","飲食/旅遊"],["07","學習/教育"],["08","新聞/時事"],["09","歷史/人文"],["10","興趣/娛樂"],["11","人際/心靈"],["12","活動/聚會"],["99","其他"]];
+const catName=c=>(CATS.find(x=>x[0]===(c||"99"))||CATS[12])[1];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=(n,l)=>String(n).padStart(l,"0");
+const iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1,2)+"-"+pad(d.getDate(),2);
+let rows=[],editing=null,selNo=null,filter=null;
+async function api(m,u,b){
+  const r=await fetch(u,{method:m,credentials:"same-origin",headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});
+  if(r.status===401&&u!=="/api/login"){$("login").style.display="block";throw new Error("請先登入")}
+  const j=await r.json().catch(()=>({error:"伺服器回應錯誤("+r.status+")"}));if(!r.ok)throw new Error(j.error||"錯誤");return j}
+function defDates(){const e=new Date(),s=new Date(e);s.setMonth(s.getMonth()-1);$("qs").value=iso(s);$("qe").value=iso(e)}
+async function runQuery(){
+  const f=v=>v?v.replace(/-/g,"."):"";
+  filter={s:f($("qs").value),e:f($("qe").value),c:$("qc").value,k:$("q").value.trim().toLowerCase()};selNo=null;await load()}
+async function load(){
+  if(!filter){render();return}
+  try{rows=await api("GET","/api/docs?"+new URLSearchParams({s:filter.s,e:filter.e,c:filter.c}));$("msg").textContent="";render()}
+  catch(e){$("msg").textContent=e.message}}
+function render(){
+  const L=$("list"),D=$("detail");
+  if(!filter){L.innerHTML="";D.innerHTML="";return}
+  const r=rows.filter(d=>!filter.k||[d.no,d.subject,d.body,d.created_by,catName(d.cat)].join(" ").toLowerCase().includes(filter.k));
+  L.innerHTML=`<div class="card" style="padding:4px"><div class="item hd"><span>序號</span><span>主題</span><span>建立者</span><span>建立日期</span></div>`+
+   (r.map(d=>`<div class="item${d.no===selNo?" sel":""}" data-s="${esc(d.no)}"><span class="no">${esc(d.no)}</span><span>${esc(d.subject)}</span><span>${esc(d.created_by)}</span><span>${esc(d.created_at)}</span></div>`).join("")||'<div class="mu" style="padding:12px">查無資料</div>')+`</div>`;
+  const d=rows.find(x=>x.no===selNo);if(!d){D.innerHTML="";return}
+  D.innerHTML=`<div class="card"><div><span class="no">${esc(d.no)}</span> <b>${esc(d.subject)}</b><span class="tag">${esc(catName(d.cat))}</span></div>
+   <div class="body">${esc(d.body)}</div>
+   ${d.atts.map(x=>`<div class="mu">📎 ${esc(x.no)}:${/^https:\/\//.test(x.path)?`<a href="${esc(x.path)}" target="_blank" rel="noopener">${esc(x.path)}</a>`:esc(x.path)}</div>`).join("")}
+   <div class="mu">${esc(d.created_by)} · ${esc(d.created_at)}</div>
+   <div class="row" style="margin-top:10px"><button id="bedit">修改</button><button class="d" id="bdel">刪除</button></div></div>`;
+  $("bedit").onclick=()=>openForm(d);$("bdel").onclick=()=>del(d.no)}
+function openForm(d){
+  editing=d||null;$("form").style.display="block";
+  $("fno").textContent="序號:"+(d?d.no:"(儲存時自動產生)");
+  $("fsub").value=d?d.subject:"";$("fbody").value=d?d.body:"";$("fcat").value=d?(d.cat||"99"):"99";
+  let by="";try{by=localStorage.getItem("by")||""}catch(e){}
+  $("fby").value=d?d.created_by:by;$("fatt").value=d?d.atts.map(x=>x.path).join("\n"):"";$("fsub").focus()}
+async function save(){
+  const b={subject:$("fsub").value,body:$("fbody").value,createdBy:$("fby").value,cat:$("fcat").value,paths:$("fatt").value.split("\n")};
+  if(!b.subject.trim()||!b.body.trim()){alert("請填寫主題與內文");return}
+  try{localStorage.setItem("by",b.createdBy.trim())}catch(e){}
+  try{const r=await api(editing?"PUT":"POST",editing?"/api/docs?no="+encodeURIComponent(editing.no):"/api/docs",b);
+    $("form").style.display="none";if(editing)selNo=editing.no;await load();if(!editing)alert("已新增,序號 "+r.no)}
+  catch(e){alert("儲存失敗:"+e.message)}}
+async function del(no){
+  if(!confirm("確定刪除 "+no+" 及其附件?"))return;
+  try{await api("DELETE","/api/docs?no="+encodeURIComponent(no));selNo=null;await load()}catch(e){alert("刪除失敗:"+e.message)}}
+$("fcat").innerHTML=CATS.map(c=>`<option value="${c[0]}">${c[1]}</option>`).join("");
+$("qc").innerHTML='<option value="">全部</option>'+CATS.map(c=>`<option value="${c[0]}">${c[1]}</option>`).join("");
+defDates();
+$("add").onclick=()=>openForm();$("cancel").onclick=()=>$("form").style.display="none";$("save").onclick=save;
+$("qbtn").onclick=()=>{const p=$("qpanel");p.style.display=p.style.display==="none"?"block":"none"};
+$("qgo").onclick=runQuery;
+$("qclr").onclick=()=>{$("q").value=$("qc").value="";defDates();filter=null;selNo=null;render()};
+$("list").onclick=e=>{const r=e.target.closest("[data-s]");if(r){selNo=r.dataset.s;render()}};
+$("lg").onclick=async()=>{try{await api("POST","/api/login",{password:$("pw").value});$("login").style.display="none";$("pw").value="";$("msg").textContent="";load()}catch(e){alert(e.message)}};
+$("pw").onkeydown=e=>{if(e.key==="Enter")$("lg").click()};
+</script>
+</body>
+</html>

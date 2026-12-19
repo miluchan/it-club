@@ -1,0 +1,12 @@
+{
+  "name": "it-club",
+  "version": "1.0.0",
+  "description": "老IT人俱樂部 知識庫 — Vercel + Neon PostgreSQL（與住火系統共用資料庫）",
+  "private": true,
+  "scripts": {
+    "dev": "node server.js",
+    "test": "NODE_PATH=test/support/node_modules node --test test/club.test.js"
+  },
+  "engines": { "node": "22.x" },
+  "dependencies": { "pg": "^8.13.0" }
+}
