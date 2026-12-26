@@ -59,7 +59,7 @@ async function tx(fn) {
   finally { c.release(); }
 }
 const taipeiToday = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-const CATS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '99'];
+const CATS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '99'];
 const dot = (d) => String(d).replace(/-/g, '.');
 const dash = (d) => (/^\d{4}[.-]\d{2}[.-]\d{2}$/.test(String(d || '')) ? String(d).replace(/\./g, '-') : null);
 

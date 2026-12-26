@@ -1,4 +1,4 @@
-# 老IT人俱樂部 知識庫 v1.2（Vercel + Neon）
+# 老IT人俱樂部 知識庫 v1.3（Vercel + Neon）
 
 由手機版（Python + SQLite）轉成雲端版：畫面與操作不變，資料改存在住火系統的 Neon 資料庫（資料表 `club_docs`、`club_atts`、`club_seq`，不會動到其他系統的資料表）。第一次使用時自動建表。
 
@@ -35,3 +35,7 @@ python3 tools/sqlite2neon.py club.db > club-import.sql
 
 ## 本機測試
 `npm install && CLUB_PASSWORD=xxxxxx DATABASE_URL=... npm run dev` → http://localhost:3000
+
+## v1.3
+- 分類新增：數理/生化(13)、政經/軍事(14)、工程/工藝(15)、音樂/影劇(16)、繪畫/書法(17)。
+- 手機（寬度 600px 以下）清單：主題完整顯示（可換行），建立者與建立日期移到第二行。

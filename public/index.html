@@ -21,6 +21,13 @@ button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(
 label{display:block;margin-top:8px;font-size:13px;color:var(--mu)}
 .item{display:grid;grid-template-columns:70px 1fr 80px 90px;gap:8px;padding:8px;border-bottom:1px solid var(--line);cursor:pointer}.item:hover,.item.sel{background:rgba(6,163,90,.12)}.hd{font-size:13px;color:var(--mu);cursor:default}.hd:hover{background:none}.item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row{display:flex;gap:8px;align-items:center}
+@media (max-width:600px){
+ .item{grid-template-columns:58px 1fr auto;grid-template-areas:"no sub sub" ". by dt";gap:2px 8px}
+ .item span:nth-child(1){grid-area:no}
+ .item span:nth-child(2){grid-area:sub;white-space:normal;overflow:visible;word-break:break-word}
+ .item span:nth-child(3){grid-area:by}.item span:nth-child(4){grid-area:dt;text-align:right}
+ .item:not(.hd) span:nth-child(3),.item:not(.hd) span:nth-child(4){font-size:13px;color:var(--mu)}
+}
 #form{display:none}
 #app{display:none}
 .bar .sp{flex:1}
@@ -64,8 +71,8 @@ label{display:block;margin-top:8px;font-size:13px;color:var(--mu)}
 
 <script>
 const $=id=>document.getElementById(id);
-const CATS=[["01","科技/資訊"],["02","健康/醫療"],["03","理財/投資"],["04","法律/稅務"],["05","生活/居家"],["06","飲食/旅遊"],["07","學習/教育"],["08","新聞/時事"],["09","歷史/人文"],["10","興趣/娛樂"],["11","人際/心靈"],["12","活動/聚會"],["99","其他"]];
-const catName=c=>(CATS.find(x=>x[0]===(c||"99"))||CATS[12])[1];
+const CATS=[["01","科技/資訊"],["02","健康/醫療"],["03","理財/投資"],["04","法律/稅務"],["05","生活/居家"],["06","飲食/旅遊"],["07","學習/教育"],["08","新聞/時事"],["09","歷史/人文"],["10","興趣/娛樂"],["11","人際/心靈"],["12","活動/聚會"],["13","數理/生化"],["14","政經/軍事"],["15","工程/工藝"],["16","音樂/影劇"],["17","繪畫/書法"],["99","其他"]];
+const catName=c=>(CATS.find(x=>x[0]===(c||"99"))||CATS[CATS.length-1])[1];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=(n,l)=>String(n).padStart(l,"0");
 const iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1,2)+"-"+pad(d.getDate(),2);
